@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0a0a0a">
+  <title>Simon</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    body { background: #0a0a0a; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Courier New', monospace; overflow: hidden; user-select: none; }
+    .wrap { display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 3vw, 24px); padding: 16px; width: 100%; max-width: 420px; }
+    .title { font-size: clamp(22px, 7vw, 36px); font-weight: 700; letter-spacing: 8px; color: #ffffff; text-transform: uppercase; }
+    .score-row { display: flex; gap: 32px; }
+    .score-box { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .score-label { font-size: 10px; letter-spacing: 3px; color: #666; text-transform: uppercase; }
+    .score-val { font-size: clamp(22px, 6vw, 30px); font-weight: 700; color: #fff; min-width: 56px; text-align: center; }
+    .seq-dots { display: flex; gap: 7px; flex-wrap: wrap; justify-content: center; min-height: 22px; max-width: 320px; }
+    .dot { width: 16px; height: 16px; border-radius: 50%; background: #222; border: 1.5px solid #333; }
+    .dot.active { background: #44ff44; border-color: #44ff44; box-shadow: 0 0 8px #44ff44; }
+    .dot.done { background: #333; border-color: #555; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(8px, 2.5vw, 14px); width: 100%; max-width: 360px; }
+    .btn { aspect-ratio: 1; border-radius: 14px; border: 2.5px solid; outline: none; cursor: pointer; transition: transform 0.08s; -webkit-appearance: none; }
+    .btn:active { transform: scale(0.91); }
+    .btn.lit { transform: scale(1.06); }
+    .btn[data-c="red"]    { background: #2a0505; border-color: #c0392b; }
+    .btn[data-c="green"]  { background: #051f05; border-color: #27ae60; }
+    .btn[data-c="blue"]   { background: #050d22; border-color: #2980b9; }
+    .btn[data-c="yellow"] { background: #1f1600; border-color: #f39c12; }
+    .btn[data-c="pink"]   { background: #1f0515; border-color: #e91e8c; }
+    .btn[data-c="cyan"]   { background: #001f1f; border-color: #1abc9c; }
+    .btn[data-c="orange"] { background: #1f0900; border-color: #e67e22; }
+    .btn[data-c="violet"] { background: #110022; border-color: #9b59b6; }
+    .btn[data-c="white"]  { background: #111111; border-color: #aaaaaa; }
+    .btn[data-c="red"].lit    { background: #ff3333; box-shadow: 0 0 24px #ff3333; border-color: #ff6666; }
+    .btn[data-c="green"].lit  { background: #33ff33; box-shadow: 0 0 24px #33ff33; border-color: #66ff66; }
+    .btn[data-c="blue"].lit   { background: #3377ff; box-shadow: 0 0 24px #3377ff; border-color: #66aaff; }
+    .btn[data-c="yellow"].lit { background: #ffee00; box-shadow: 0 0 24px #ffee00; border-color: #ffff55; }
+    .btn[data-c="pink"].lit   { background: #ff33bb; box-shadow: 0 0 24px #ff33bb; border-color: #ff66cc; }
+    .btn[data-c="cyan"].lit   { background: #00ffee; box-shadow: 0 0 24px #00ffee; border-color: #44ffff; }
+    .btn[data-c="orange"].lit { background: #ff8800; box-shadow: 0 0 24px #ff8800; border-color: #ffaa44; }
+    .btn[data-c="violet"].lit { background: #cc33ff; box-shadow: 0 0 24px #cc33ff; border-color: #dd77ff; }
+    .btn[data-c="white"].lit  { background: #f0f0f0; box-shadow: 0 0 24px #f0f0f0; border-color: #ffffff; }
+    .status { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: #555; min-height: 18px; text-align: center; }
+    .status.bad  { color: #e74c3c; }
+    .status.good { color: #2ecc71; }
+    #start-btn { padding: 14px 40px; border: 1.5px solid #333; border-radius: 10px; background: transparent; color: #fff; font-family: 'Courier New', monospace; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; cursor: pointer; }
+    #start-btn:active { background: #1a1a1a; }
+    .hint { font-size: 10px; color: #333; letter-spacing: 1px; text-align: center; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="title">Simon</div>
+  <div class="score-row">
+    <div class="score-box"><span class="score-label">Niveau</span><span class="score-val" id="level">0</span></div>
+    <div class="score-box"><span class="score-label">Meilleur</span><span class="score-val" id="best">0</span></div>
+  </div>
+  <div class="seq-dots" id="seq-dots"></div>
+  <div class="grid" id="grid"></div>
+  <div class="status" id="status">Appuie sur Démarrer</div>
+  <button id="start-btn">Démarrer</button>
+  <div class="hint">Ajouter à l'écran d'accueil pour jouer comme une appli</div>
+</div>
+<script>
+const COLORS = ['red','green','blue','yellow','pink','cyan','orange','violet','white'];
+const FREQS  = [261.6, 293.7, 329.6, 392.0, 440.0, 523.3, 587.3, 659.3, 783.9];
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playTone(btnIdx, durationMs) {
+  const ctx = getAudioCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  const freq = FREQS[btnIdx], now = ctx.currentTime, dur = durationMs / 1000;
+  const osc1 = ctx.createOscillator(); osc1.type = 'sine'; osc1.frequency.setValueAtTime(freq, now);
+  const osc2 = ctx.createOscillator(); osc2.type = 'triangle'; osc2.frequency.setValueAtTime(freq * 2, now);
+  const gain1 = ctx.createGain(); gain1.gain.setValueAtTime(0, now); gain1.gain.linearRampToValueAtTime(0.45, now + 0.012); gain1.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  const gain2 = ctx.createGain(); gain2.gain.setValueAtTime(0, now); gain2.gain.linearRampToValueAtTime(0.12, now + 0.012); gain2.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  osc1.connect(gain1); gain1.connect(ctx.destination);
+  osc2.connect(gain2); gain2.connect(ctx.destination);
+  osc1.start(now); osc1.stop(now + dur);
+  osc2.start(now); osc2.stop(now + dur);
+}
+function playError() {
+  const ctx = getAudioCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(80, now + 0.5);
+  const gain = ctx.createGain(); gain.gain.setValueAtTime(0.35, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+  osc.connect(gain); gain.connect(ctx.destination);
+  osc.start(now); osc.stop(now + 0.5);
+}
+let sequence = [], playerIdx = 0, level = 0, best = 0, playing = false, showing = false;
+const grid = document.getElementById('grid');
+const statusEl = document.getElementById('status');
+const levelEl = document.getElementById('level');
+const bestEl = document.getElementById('best');
+const dotsEl = document.getElementById('seq-dots');
+const startBtn = document.getElementById('start-btn');
+for (let i = 0; i < 9; i++) {
+  const btn = document.createElement('button');
+  btn.className = 'btn'; btn.dataset.c = COLORS[i];
+  btn.addEventListener('touchstart', e => { e.preventDefault(); playerClick(i); }, { passive: false });
+  btn.addEventListener('click', () => playerClick(i));
+  grid.appendChild(btn);
+}
+function getBtn(i) { return grid.children[i]; }
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+function setStatus(msg, cls) { statusEl.textContent = msg; statusEl.className = 'status ' + (cls||''); }
+function lightUp(i, ms) {
+  return new Promise(res => {
+    playTone(i, ms);
+    getBtn(i).classList.add('lit');
+    setTimeout(() => { getBtn(i).classList.remove('lit'); res(); }, ms);
+  });
+}
+function generateSequence(len) {
+  const seq = [];
+  for (let i = 0; i < len; i++) seq.push(Math.floor(Math.random() * 9));
+  return seq;
+}
+function updateDots(highlightIdx) {
+  dotsEl.innerHTML = '';
+  sequence.forEach((_, i) => {
+    const d = document.createElement('div'); d.className = 'dot';
+    if (i === highlightIdx) d.classList.add('active');
+    else if (highlightIdx !== undefined && i < highlightIdx) d.classList.add('done');
+    dotsEl.appendChild(d);
+  });
+}
+async function showSequence() {
+  showing = true; setStatus('Observe...', '');
+  await delay(800);
+  for (let i = 0; i < sequence.length; i++) {
+    updateDots(i);
+    await lightUp(sequence[i], 450);
+    await delay(300);
+  }
+  updateDots(undefined);
+  showing = false; playing = true; playerIdx = 0;
+  setStatus('À toi !', '');
+}
+async function playerClick(i) {
+  if (!playing || showing) return;
+  await lightUp(i, 200);
+  if (sequence[playerIdx] !== i) {
+    playing = false; playError(); setStatus('Raté !', 'bad');
+    await delay(600);
+    for (let k = 0; k < sequence.length; k++) { updateDots(k); await lightUp(sequence[k], 450); await delay(300); }
+    updateDots(undefined);
+    await delay(500);
+    setStatus('Rejouer ?', ''); startBtn.textContent = 'Rejouer';
+    level = 0; levelEl.textContent = 0; sequence = []; dotsEl.innerHTML = '';
+    return;
+  }
+  playerIdx++;
+  if (playerIdx === sequence.length) {
+    playing = false; level++;
+    if (level > best) { best = level; bestEl.textContent = best; }
+    levelEl.textContent = level; setStatus('Bravo !', 'good');
+    await delay(1000);
+    sequence = generateSequence(level + 1);
+    showSequence();
+  }
+}
+startBtn.addEventListener('click', () => {
+  if (showing || playing) return;
+  getAudioCtx();
+  level = 0; levelEl.textContent = 0; dotsEl.innerHTML = '';
+  startBtn.textContent = 'Rejouer';
+  sequence = generateSequence(1); showSequence();
+});
+</script>
+</body>
+</html>
